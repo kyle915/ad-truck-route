@@ -96,14 +96,13 @@
 
   <section>
     <h2>Florida Overview</h2>
-    <p class="lede">Every store on the tour, color-coded by group. The line follows the driving
-      route between stops (numbered in travel order); each stop is worked for two full days.
-      Tap a pin for its address and scheduled days.</p>
+    <p class="lede">Every store on the tour, color-coded by group and numbered in visit order; each
+      stop is worked for two full days. Tap a pin for its address and scheduled days.</p>
     <div id="map"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--pinnacle)"></span>Pinnacle &middot; 14 stores</span>
       <span><span class="dot" style="background:var(--antgen)"></span>AntGen &middot; 11 stores</span>
-      <span><span class="dot" style="background:#5a6270"></span>Driving route</span>
+      <span><span class="dot" style="background:#5a6270"></span>Visit order</span>
     </div>
   </section>
 
@@ -111,11 +110,9 @@
     <h2>Day-by-Day Schedule</h2>
     <p class="lede">Two stores per field day &mdash; but only when they're within
       <b>45 min</b> of each other, so both can be worked ~4 hours (9a–1p / 2p–6p)
-      across two consecutive days. <b>3 stores</b> sit farther than 45 min from any neighbor and are flagged below as one-offs (each runs its own standalone day). Drive legs are
-      live driving distances via OpenStreetMap routing
-      &mdash; end-to-end the route covers <b>~601 mi</b>
-      (~14.3 hrs driving) for one full pass. Confirm in Google Maps before
-      locking the calendar.</p>
+      across two consecutive days. <b>3 stores</b> sit farther than 45 min from any neighbor and are flagged below as one-offs (each runs its own standalone day). Each truck starts on-site at its first store, so the
+      only drive shown is the live hop between the day's
+      two stores. Confirm in Google Maps before locking the calendar.</p>
     
       <div class="day">
         <div class="day-head">
@@ -154,7 +151,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>17.3 mi &middot; ~30 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>22.2 mi &middot; ~37 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>22.2 mi &middot; ~37 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -182,7 +179,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>162.4 mi &middot; ~225 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>11.7 mi &middot; ~18 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>11.7 mi &middot; ~18 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -210,7 +207,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>3.7 mi &middot; ~7 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>2.6 mi &middot; ~6 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>2.6 mi &middot; ~6 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -238,7 +235,7 @@
           <span class="day-tag tag-oneoff">One-off</span>
         </div>
         <div class="oneoff-note"><b>One-off &middot; needs its own day.</b> Nearest store is ~57 min away — beyond the 45-min pairing window, so it runs as a standalone day.</div>
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>123.0 mi &middot; ~142 min</b></span></div>
+        
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -260,7 +257,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>48.3 mi &middot; ~57 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>9.4 mi &middot; ~18 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>9.4 mi &middot; ~18 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -288,7 +285,7 @@
           <span class="day-tag tag-oneoff">One-off</span>
         </div>
         <div class="oneoff-note"><b>One-off &middot; needs its own day.</b> No adjacent stop left to pair with within the 45-min window — runs as a standalone day.</div>
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>17.2 mi &middot; ~27 min</b></span></div>
+        
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -310,7 +307,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>47.2 mi &middot; ~62 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>2.7 mi &middot; ~6 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>2.7 mi &middot; ~6 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -338,7 +335,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>5.4 mi &middot; ~10 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>6.9 mi &middot; ~14 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>6.9 mi &middot; ~14 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -366,7 +363,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>3.7 mi &middot; ~8 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>13.2 mi &middot; ~18 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>13.2 mi &middot; ~18 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -394,7 +391,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>6.1 mi &middot; ~12 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>6.0 mi &middot; ~12 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>6.0 mi &middot; ~12 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -422,7 +419,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>19.2 mi &middot; ~29 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>5.3 mi &middot; ~9 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>5.3 mi &middot; ~9 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -450,7 +447,7 @@
           <span class="day-tag">2 consecutive days &middot; 2 stores</span>
         </div>
         
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>7.8 mi &middot; ~16 min</b></span><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>18.1 mi &middot; ~32 min</b></span></div>
+        <div class="day-meta"><span class="leg"><span class="leg-ico">↔</span>Between the two stops: <b>18.1 mi &middot; ~32 min</b></span></div>
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>
@@ -478,7 +475,7 @@
           <span class="day-tag tag-oneoff">One-off</span>
         </div>
         <div class="oneoff-note"><b>One-off &middot; needs its own day.</b> No adjacent stop left to pair with within the 45-min window — runs as a standalone day.</div>
-        <div class="day-meta"><span class="leg"><span class="leg-ico">→</span>Drive in from previous stop: <b>14.6 mi &middot; ~24 min</b></span></div>
+        
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>

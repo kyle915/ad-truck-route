@@ -343,14 +343,11 @@ def render(ctx):
             <td class="stname">{esc(s['name'])}<span class="code">{code}</span></td>
             <td class="addr">{esc(s['addr'])}</td>
           </tr>"""
-        # reposition INTO this group + (paired) the hop between the two stores
-        legs_html = ""
+        # Only the same-day hop between the two stores is shown — each truck
+        # starts on-site at its first store, so there's no reposition drive
+        # to account for. `prev` is still used below for the one-off reason.
         prev = by_seq.get(group[0]["seq"] - 1)
-        if prev is not None and prev.get("leg_mi") is not None:
-            legs_html += (
-                f'<span class="leg"><span class="leg-ico">→</span>'
-                f'Drive in from previous stop: <b>{fmt_leg(prev["leg_mi"], prev["leg_min"])}</b></span>'
-            )
+        legs_html = ""
         if not oneoff and group[0].get("leg_mi") is not None:
             legs_html += (
                 f'<span class="leg"><span class="leg-ico">↔</span>'
@@ -525,14 +522,13 @@ def render(ctx):
 
   <section>
     <h2>Florida Overview</h2>
-    <p class="lede">Every store on the tour, color-coded by group. The line follows the driving
-      route between stops (numbered in travel order); each stop is worked for two full days.
-      Tap a pin for its address and scheduled days.</p>
+    <p class="lede">Every store on the tour, color-coded by group and numbered in visit order; each
+      stop is worked for two full days. Tap a pin for its address and scheduled days.</p>
     <div id="map"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--pinnacle)"></span>Pinnacle &middot; {ctx['n_pinnacle']} stores</span>
       <span><span class="dot" style="background:var(--antgen)"></span>AntGen &middot; {ctx['n_antgen']} stores</span>
-      <span><span class="dot" style="background:#5a6270"></span>Driving route</span>
+      <span><span class="dot" style="background:#5a6270"></span>Visit order</span>
     </div>
   </section>
 
@@ -540,11 +536,9 @@ def render(ctx):
     <h2>Day-by-Day Schedule</h2>
     <p class="lede">Two stores per field day &mdash; but only when they're within
       <b>{ctx['max_pair_min']} min</b> of each other, so both can be worked ~4 hours (9a–1p / 2p–6p)
-      across two consecutive days. {oneoff_note} Drive legs are
-      {'live driving distances via OpenStreetMap routing' if ctx['osrm_ok'] else 'straight-line estimates'}
-      &mdash; end-to-end the route covers <b>~{ctx['total_mi']:,.0f} mi</b>
-      (~{ctx['total_min'] / 60:.1f} hrs driving) for one full pass. Confirm in Google Maps before
-      locking the calendar.</p>
+      across two consecutive days. {oneoff_note} Each truck starts on-site at its first store, so the
+      only drive shown is the {'live' if ctx['osrm_ok'] else 'straight-line'} hop between the day's
+      two stores. Confirm in Google Maps before locking the calendar.</p>
     {''.join(day_cards)}
     <p class="note">Model: 2 stores per field day &times; two consecutive days = each store receives
       two 4-hour vicinity sessions. {ctx['total_stores']} stores &rarr; {ctx['total_days']} truck days.
