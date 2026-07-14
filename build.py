@@ -172,6 +172,43 @@ def nearest_neighbor(items, start_idx=0):
     return order
 
 
+def osrm_route(ordered):
+    """One OSRM call over the ordered stops → (legs, geometry, total_mi,
+    total_min, ok). legs[i] = (miles, minutes) driving from ordered[i] to
+    ordered[i+1]. geometry is a road-following [[lat,lng],...] polyline for
+    the map. Falls back to straight-line (haversine x1.25 road factor,
+    ~35 mph) if the public OSRM server is unreachable."""
+    coords = ";".join(f"{s['lng']},{s['lat']}" for s in ordered)
+    url = (
+        f"https://router.project-osrm.org/route/v1/driving/{coords}"
+        "?overview=full&geometries=geojson&steps=false&annotations=false"
+    )
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "ignite-adtruck-route/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=30, context=SSL_CTX) as r:
+            data = json.load(r)
+        route = data["routes"][0]
+        legs = [(lg["distance"] / 1609.34, lg["duration"] / 60.0)
+                for lg in route["legs"]]
+        geom = [[c[1], c[0]] for c in route["geometry"]["coordinates"]]
+        print(f"  OSRM ok: {route['distance']/1609.34:.0f} mi total, "
+              f"{len(legs)} legs")
+        return legs, geom, route["distance"] / 1609.34, route["duration"] / 60.0, True
+    except Exception as e:
+        print("  OSRM failed -> straight-line estimate:", e)
+        legs = []
+        for i in range(len(ordered) - 1):
+            mi = haversine(
+                (ordered[i]["lat"], ordered[i]["lng"]),
+                (ordered[i + 1]["lat"], ordered[i + 1]["lng"]),
+            ) * 1.25
+            legs.append((mi, mi / 35.0 * 60.0))
+        geom = [[s["lat"], s["lng"]] for s in ordered]
+        return legs, geom, sum(l[0] for l in legs), sum(l[1] for l in legs), False
+
+
 def main():
     # 1. Geocode
     for s in STORES:
@@ -214,6 +251,16 @@ def main():
         s["seq"] = i + 1
         s["days"] = [d["day"] for d in days if s in d["stores"]]
 
+    # Driving legs (OSRM) between consecutive stops in tour order + a
+    # road-following geometry for the map. ordered[i].leg_* = drive from
+    # this store to the next in the sequence.
+    legs, route_geom, total_mi, total_min, osrm_ok = osrm_route(ordered)
+    for i, s in enumerate(ordered):
+        if i < len(legs):
+            s["leg_mi"], s["leg_min"] = legs[i]
+        else:
+            s["leg_mi"] = s["leg_min"] = None
+
     total_days = len(days)
     n_pinnacle = sum(1 for s in STORES if s["group"] == "Pinnacle")
     n_antgen = sum(1 for s in STORES if s["group"] == "AntGen")
@@ -222,6 +269,8 @@ def main():
         "stores": STORES, "ordered": ordered, "days": days, "pairs": pairs,
         "total_stores": len(STORES), "total_days": total_days,
         "n_pinnacle": n_pinnacle, "n_antgen": n_antgen,
+        "route_geom": route_geom, "total_mi": total_mi,
+        "total_min": total_min, "osrm_ok": osrm_ok,
     }
     html = render(ctx)
     with open("index.html", "w") as f:
@@ -253,10 +302,14 @@ def render(ctx):
         "code": s.get("code", ""),
     } for s in ordered]
 
-    # route polyline (visit order path)
-    path = [[s["lat"], s["lng"]] for s in ordered]
-
     # ── day-by-day cards ──
+    by_seq = {s["seq"]: s for s in ordered}
+
+    def fmt_leg(mi, mn):
+        if mi is None:
+            return "—"
+        return f"{mi:.1f} mi &middot; ~{int(round(mn))} min"
+
     day_cards = []
     # group the calendar into pairs (Day A / Day B share the same stores)
     for pi, pair in enumerate(ctx["pairs"]):
@@ -274,6 +327,21 @@ def render(ctx):
             <td class="stname">{esc(s['name'])}<span class="code">{code}</span></td>
             <td class="addr">{esc(s['addr'])}</td>
           </tr>"""
+        # drive legs: reposition INTO this pair (from the previous stop) +
+        # the hop BETWEEN this pair's two stores (driven each of the 2 days).
+        legs_html = ""
+        prev = by_seq.get(pair[0]["seq"] - 1)
+        if prev is not None and prev.get("leg_mi") is not None:
+            legs_html += (
+                f'<span class="leg"><span class="leg-ico">→</span>'
+                f'Drive in from previous stop: <b>{fmt_leg(prev["leg_mi"], prev["leg_min"])}</b></span>'
+            )
+        if len(pair) == 2 and pair[0].get("leg_mi") is not None:
+            legs_html += (
+                f'<span class="leg"><span class="leg-ico">↔</span>'
+                f'Between the two stops: <b>{fmt_leg(pair[0]["leg_mi"], pair[0]["leg_min"])}</b></span>'
+            )
+        meta = f'<div class="day-meta">{legs_html}</div>' if legs_html else ""
         day_cards.append(f"""
       <div class="day">
         <div class="day-head">
@@ -283,6 +351,7 @@ def render(ctx):
           </div>
           <span class="day-tag">2 consecutive days · {len(pair)} store{'s' if len(pair)>1 else ''}</span>
         </div>
+        {meta}
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>{rows}
@@ -357,6 +426,13 @@ def render(ctx):
   .day-num {{ font-weight:800; font-size:16px; }}
   .day-region {{ color:var(--muted); font-size:13px; }}
   .day-tag {{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }}
+  .day-meta {{ display:flex; flex-wrap:wrap; gap:8px 20px; padding:10px 16px;
+    background:#fbfcfd; border-bottom:1px solid var(--line); }}
+  .leg {{ font-size:12.5px; color:var(--muted); display:inline-flex; align-items:center; gap:7px; }}
+  .leg b {{ color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; }}
+  .leg-ico {{ display:inline-flex; width:18px; height:18px; align-items:center;
+    justify-content:center; border-radius:5px; background:var(--panel); color:var(--accent);
+    font-weight:700; font-size:12px; }}
   table {{ width:100%; border-collapse:collapse; }}
   .day-tbl th, .ref-tbl th {{ text-align:left; font-size:11px; letter-spacing:.06em; text-transform:uppercase;
     color:var(--muted); font-weight:600; padding:9px 16px; border-bottom:1px solid var(--line); }}
@@ -400,21 +476,25 @@ def render(ctx):
 
   <section>
     <h2>Florida Overview</h2>
-    <p class="lede">Every store on the tour, color-coded by group. The line traces the truck's
-      travel order; each stop is worked for two full days.</p>
+    <p class="lede">Every store on the tour, color-coded by group. The line follows the driving
+      route between stops (numbered in travel order); each stop is worked for two full days.
+      Tap a pin for its address and scheduled days.</p>
     <div id="map"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--pinnacle)"></span>Pinnacle &middot; {ctx['n_pinnacle']} stores</span>
       <span><span class="dot" style="background:var(--antgen)"></span>AntGen &middot; {ctx['n_antgen']} stores</span>
-      <span><span class="dot" style="background:#9aa0aa"></span>Travel order</span>
+      <span><span class="dot" style="background:#5a6270"></span>Driving route</span>
     </div>
   </section>
 
   <section>
     <h2>Day-by-Day Schedule</h2>
-    <p class="lede">Each geographic pair runs two consecutive days, with the truck working the
-      vicinity of each store ~4 hours per day (9a–1p / 2p–6p). Drive times are estimates &mdash;
-      confirm in Google Maps before locking the calendar.</p>
+    <p class="lede">Two stores per field day; each geographic pair runs two consecutive days, with
+      the truck working the vicinity of each store ~4 hours per day (9a–1p / 2p–6p). Drive legs are
+      {'live driving distances via OpenStreetMap routing' if ctx['osrm_ok'] else 'straight-line estimates'}
+      &mdash; end-to-end the route covers <b>~{ctx['total_mi']:,.0f} mi</b>
+      (~{ctx['total_min'] / 60:.1f} hrs driving) for one full pass. Confirm in Google Maps before
+      locking the calendar.</p>
     {''.join(day_cards)}
     <p class="note">Model: 2 stores per field day &times; two consecutive days = each store receives
       two 4-hour vicinity sessions. {ctx['total_stores']} stores &rarr; {ctx['total_days']} truck days.
@@ -437,7 +517,7 @@ def render(ctx):
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   var MARKERS = {json.dumps(markers)};
-  var PATH = {json.dumps(path)};
+  var ROUTE = {json.dumps(ctx["route_geom"])};
   var PIN = "{PINNACLE}", ANT = "{ANTGEN}";
   // Hand-tuned statewide view frames all 25 stops (lat 25.7–28.6, lng
   // -82.1 to -80.0) at any width — the deterministic base. fitBounds below
@@ -446,7 +526,7 @@ def render(ctx):
   L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
     maxZoom: 18, attribution: '&copy; OpenStreetMap'
   }}).addTo(map);
-  L.polyline(PATH, {{ color:'#9aa0aa', weight:2, opacity:.7, dashArray:'5,6' }}).addTo(map);
+  L.polyline(ROUTE, {{ color:'#5a6270', weight:3, opacity:.6 }}).addTo(map);
   var pts = [];
   MARKERS.forEach(function(m) {{
     var c = m.group === 'Pinnacle' ? PIN : ANT;
