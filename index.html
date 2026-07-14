@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Truck Route — Pinnacle + AntGen (Florida)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root {
+    --ink:#16181d; --muted:#6b7280; --line:#e6e8ec; --bg:#ffffff; --panel:#f7f8fa;
+    --pinnacle:#1e3a5f; --antgen:#c2680c; --accent:#1f7a4d;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--panel); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1000px; margin:0 auto; padding:0 20px 80px; }
+  .mono { font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; }
+  header.hero { padding:56px 0 28px; }
+  .eyebrow { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  h1 { font-size:40px; letter-spacing:-.02em; margin:8px 0 6px; font-weight:800; }
+  .sub { color:var(--muted); font-size:16px; margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:28px 0 8px; }
+  .stat { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 16px; text-align:center; }
+  .stat .big { font-size:34px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .stat .big.accent { color:var(--accent); }
+  .stat .lbl { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+  section { background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:26px 26px 30px; margin-top:22px; }
+  h2 { font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
+  .lede { color:var(--muted); margin:0 0 18px; font-size:14px; }
+  #map { height:520px; border-radius:12px; border:1px solid var(--line); z-index:0; }
+  .legend { display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; font-size:13px; color:var(--muted); }
+  .legend span { display:inline-flex; align-items:center; gap:7px; }
+  .dot { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  .day { border:1px solid var(--line); border-radius:12px; margin-bottom:14px; overflow:hidden; }
+  .day-head { display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .day-when { display:flex; align-items:baseline; gap:12px; }
+  .day-num { font-weight:800; font-size:16px; }
+  .day-region { color:var(--muted); font-size:13px; }
+  .day-tag { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; }
+  .day-tbl th, .ref-tbl th { text-align:left; font-size:11px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); font-weight:600; padding:9px 16px; border-bottom:1px solid var(--line); }
+  .day-tbl td { padding:11px 16px; border-bottom:1px solid var(--line); vertical-align:top; font-size:14px; }
+  .day-tbl tr:last-child td { border-bottom:none; }
+  .hrs { white-space:nowrap; color:var(--muted); width:120px; }
+  .stname { font-weight:600; }
+  .code { color:var(--muted); font-weight:400; }
+  .addr { color:var(--muted); font-size:13px; }
+  .chip { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.03em; padding:2px 9px;
+    border-radius:999px; border:1px solid; white-space:nowrap; }
+  .ref { margin-top:22px; }
+  .ref:first-child { margin-top:0; }
+  .ref h3 { display:flex; align-items:center; gap:9px; font-size:15px; margin:0 0 10px; }
+  .ref h3 .count { margin-left:auto; color:var(--muted); font-weight:600; font-size:13px; }
+  .ref-tbl td { padding:9px 16px; border-bottom:1px solid var(--line); font-size:13px; }
+  .ref-tbl tr:last-child td { border-bottom:none; }
+  .daycell { white-space:nowrap; color:var(--accent); }
+  .note { color:var(--muted); font-size:12.5px; margin-top:18px; line-height:1.6; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:34px 0 0; }
+  @media (max-width:720px) {
+    .stats { grid-template-columns:repeat(2,1fr); }
+    h1 { font-size:30px; }
+    .day-tbl .addr, .ref-tbl .addr { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Ignite Productions &middot; Mobile Marketing Tour</div>
+    <h1>Ad Truck Route</h1>
+    <p class="sub">Pinnacle + AntGen Stores &mdash; Florida &middot; two days at every location</p>
+    <div class="stats">
+      <div class="stat"><div class="big ">25</div><div class="lbl">total stores</div></div>
+      <div class="stat"><div class="big ">26</div><div class="lbl">route days</div></div>
+      <div class="stat"><div class="big accent">2</div><div class="lbl">days / store</div></div>
+      <div class="stat"><div class="big ">4 hr</div><div class="lbl">per store / day</div></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Florida Overview</h2>
+    <p class="lede">Every store on the tour, color-coded by group. The line traces the truck's
+      travel order; each stop is worked for two full days.</p>
+    <div id="map"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--pinnacle)"></span>Pinnacle &middot; 14 stores</span>
+      <span><span class="dot" style="background:var(--antgen)"></span>AntGen &middot; 11 stores</span>
+      <span><span class="dot" style="background:#9aa0aa"></span>Travel order</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Day-by-Day Schedule</h2>
+    <p class="lede">Each geographic pair runs two consecutive days, with the truck working the
+      vicinity of each store ~4 hours per day (9a–1p / 2p–6p). Drive times are estimates &mdash;
+      confirm in Google Maps before locking the calendar.</p>
+    
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 1–2</span>
+            <span class="day-region">SW Florida</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Port Charlotte<span class="code"></span></td>
+            <td class="addr">2605 Tamiami Trl, Port Charlotte, FL 33952</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">North Fort Myers<span class="code"></span></td>
+            <td class="addr">525 Pine Island Rd, North Fort Myers, FL 33903</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 3–4</span>
+            <span class="day-region">SW Florida</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Lehigh Acres<span class="code"></span></td>
+            <td class="addr">1310 Homestead Rd N, Lehigh Acres, FL 33936</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Estero<span class="code"></span></td>
+            <td class="addr">19970 S Tamiami Trl, Estero, FL 33928</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 5–6</span>
+            <span class="day-region">Orlando</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Orlando (Hiawassee)<span class="code"> &middot; <span class="mono">T00477</span></span></td>
+            <td class="addr">2852 N Hiawassee Rd, Orlando, FL 32818</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Orlando (E. Colonial)<span class="code"> &middot; <span class="mono">T00250</span></span></td>
+            <td class="addr">11241 E Colonial Dr, Orlando, FL 32817</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 7–8</span>
+            <span class="day-region">Orlando</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Orlando (Semoran)<span class="code"> &middot; <span class="mono">T00255</span></span></td>
+            <td class="addr">1418 N Semoran Blvd, Orlando, FL 32807</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Orlando (Woolco)<span class="code"> &middot; <span class="mono">T02519</span></span></td>
+            <td class="addr">1720 Woolco Way, Orlando, FL 32822</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 9–10</span>
+            <span class="day-region">Treasure Coast</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Port St. Lucie<span class="code"> &middot; <span class="mono">T00982</span></span></td>
+            <td class="addr">1024 SE Port St Lucie Blvd, Port St. Lucie, FL 34952</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">WPB Okeechobee<span class="code"></span></td>
+            <td class="addr">6901 Okeechobee Blvd, West Palm Beach, FL 33411</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 11–12</span>
+            <span class="day-region">Palm Beach</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Lake Worth<span class="code"></span></td>
+            <td class="addr">3705 Lake Worth Rd, Lake Worth, FL 33461</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Riviera Beach<span class="code"></span></td>
+            <td class="addr">31 E Blue Heron Blvd, Riviera Beach, FL 33404</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 13–14</span>
+            <span class="day-region">Broward</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Coral Springs<span class="code"> &middot; <span class="mono">T00331</span></span></td>
+            <td class="addr">8019 W Sample Rd, Coral Springs, FL 33065</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Margate<span class="code"></span></td>
+            <td class="addr">2452 N State Rd 7, Margate, FL 33063</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 15–16</span>
+            <span class="day-region">Broward</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Pompano Beach<span class="code"></span></td>
+            <td class="addr">15 S Pompano Pkwy, Pompano Beach, FL 33069</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Deerfield Beach (Dixie)<span class="code"> &middot; <span class="mono">T00321</span></span></td>
+            <td class="addr">4849 N Dixie Hwy, Deerfield Beach, FL 33064</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 17–18</span>
+            <span class="day-region">Broward</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Deerfield Beach<span class="code"></span></td>
+            <td class="addr">1668 W Hillsboro Blvd, Deerfield Beach, FL 33442</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Fort Lauderdale<span class="code"></span></td>
+            <td class="addr">1927 NW 9th Ave, Fort Lauderdale, FL 33311</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 19–20</span>
+            <span class="day-region">Broward</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Fort Lauderdale (Davie)<span class="code"> &middot; <span class="mono">T01026</span></span></td>
+            <td class="addr">3670 Davie Blvd, Fort Lauderdale, FL 33312</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Lauderhill<span class="code"> &middot; <span class="mono">T00629</span></span></td>
+            <td class="addr">5560 W Oakland Park Blvd, Lauderhill, FL 33313</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 21–22</span>
+            <span class="day-region">Miami-Dade</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Miami Gardens<span class="code"></span></td>
+            <td class="addr">6444 NW 186th St, Miami Gardens, FL 33015</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Miami North<span class="code"></span></td>
+            <td class="addr">19902 NW 2nd Ave, Miami, FL 33169</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 23–24</span>
+            <span class="day-region">Miami-Dade</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 2 stores</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Sunny Isles Beach<span class="code"> &middot; <span class="mono">T00652</span></span></td>
+            <td class="addr">17014 Collins Ave, Sunny Isles Beach, FL 33160</td>
+          </tr>
+          <tr>
+            <td class="hrs mono">2:00p – 6:00p</td>
+            <td><span class="chip" style="background:#c2680c1a;color:#c2680c;border-color:#c2680c55">AntGen</span></td>
+            <td class="stname">Miami (Little Havana)<span class="code"> &middot; <span class="mono">T01945</span></span></td>
+            <td class="addr">789 NW 37th Ave, Miami, FL 33125</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="day">
+        <div class="day-head">
+          <div class="day-when">
+            <span class="day-num">Days 25–26</span>
+            <span class="day-region">Miami-Dade</span>
+          </div>
+          <span class="day-tag">2 consecutive days · 1 store</span>
+        </div>
+        <table class="day-tbl">
+          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="hrs mono">9:00a – 1:00p</td>
+            <td><span class="chip" style="background:#1e3a5f1a;color:#1e3a5f;border-color:#1e3a5f55">Pinnacle</span></td>
+            <td class="stname">Miami Kendall<span class="code"></span></td>
+            <td class="addr">7556 SW 117th Ave, Miami, FL 33183</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    <p class="note">Model: 2 stores per field day &times; two consecutive days = each store receives
+      two 4-hour vicinity sessions. 25 stores &rarr; 26 truck days.
+      Add ~30 min per stop for setup/teardown; the last group runs solo where the count is odd.</p>
+  </section>
+
+  <section>
+    <h2>Store Reference List</h2>
+    <p class="lede">All 25 stores, grouped by owner and sequenced by travel order.</p>
+    
+      <div class="ref">
+        <h3><span class="dot" style="background:#1e3a5f"></span>Pinnacle Stores
+          <span class="count">14</span></h3>
+        <table class="ref-tbl">
+          <thead><tr><th>Schedule</th><th>Store</th><th>Address</th><th>Store #</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="mono daycell">Days 1–2</td>
+            <td>Port Charlotte</td>
+            <td class="addr">2605 Tamiami Trl, Port Charlotte, FL 33952</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 1–2</td>
+            <td>North Fort Myers</td>
+            <td class="addr">525 Pine Island Rd, North Fort Myers, FL 33903</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 3–4</td>
+            <td>Lehigh Acres</td>
+            <td class="addr">1310 Homestead Rd N, Lehigh Acres, FL 33936</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 3–4</td>
+            <td>Estero</td>
+            <td class="addr">19970 S Tamiami Trl, Estero, FL 33928</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 9–10</td>
+            <td>WPB Okeechobee</td>
+            <td class="addr">6901 Okeechobee Blvd, West Palm Beach, FL 33411</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 11–12</td>
+            <td>Lake Worth</td>
+            <td class="addr">3705 Lake Worth Rd, Lake Worth, FL 33461</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 11–12</td>
+            <td>Riviera Beach</td>
+            <td class="addr">31 E Blue Heron Blvd, Riviera Beach, FL 33404</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 13–14</td>
+            <td>Margate</td>
+            <td class="addr">2452 N State Rd 7, Margate, FL 33063</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 15–16</td>
+            <td>Pompano Beach</td>
+            <td class="addr">15 S Pompano Pkwy, Pompano Beach, FL 33069</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 17–18</td>
+            <td>Deerfield Beach</td>
+            <td class="addr">1668 W Hillsboro Blvd, Deerfield Beach, FL 33442</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 17–18</td>
+            <td>Fort Lauderdale</td>
+            <td class="addr">1927 NW 9th Ave, Fort Lauderdale, FL 33311</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 21–22</td>
+            <td>Miami Gardens</td>
+            <td class="addr">6444 NW 186th St, Miami Gardens, FL 33015</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 21–22</td>
+            <td>Miami North</td>
+            <td class="addr">19902 NW 2nd Ave, Miami, FL 33169</td>
+            <td class="mono">—</td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 25–26</td>
+            <td>Miami Kendall</td>
+            <td class="addr">7556 SW 117th Ave, Miami, FL 33183</td>
+            <td class="mono">—</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    
+      <div class="ref">
+        <h3><span class="dot" style="background:#c2680c"></span>AntGen Stores
+          <span class="count">11</span></h3>
+        <table class="ref-tbl">
+          <thead><tr><th>Schedule</th><th>Store</th><th>Address</th><th>Store #</th></tr></thead>
+          <tbody>
+          <tr>
+            <td class="mono daycell">Days 5–6</td>
+            <td>Orlando (Hiawassee)</td>
+            <td class="addr">2852 N Hiawassee Rd, Orlando, FL 32818</td>
+            <td class="mono"><span class="mono">T00477</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 5–6</td>
+            <td>Orlando (E. Colonial)</td>
+            <td class="addr">11241 E Colonial Dr, Orlando, FL 32817</td>
+            <td class="mono"><span class="mono">T00250</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 7–8</td>
+            <td>Orlando (Semoran)</td>
+            <td class="addr">1418 N Semoran Blvd, Orlando, FL 32807</td>
+            <td class="mono"><span class="mono">T00255</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 7–8</td>
+            <td>Orlando (Woolco)</td>
+            <td class="addr">1720 Woolco Way, Orlando, FL 32822</td>
+            <td class="mono"><span class="mono">T02519</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 9–10</td>
+            <td>Port St. Lucie</td>
+            <td class="addr">1024 SE Port St Lucie Blvd, Port St. Lucie, FL 34952</td>
+            <td class="mono"><span class="mono">T00982</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 13–14</td>
+            <td>Coral Springs</td>
+            <td class="addr">8019 W Sample Rd, Coral Springs, FL 33065</td>
+            <td class="mono"><span class="mono">T00331</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 15–16</td>
+            <td>Deerfield Beach (Dixie)</td>
+            <td class="addr">4849 N Dixie Hwy, Deerfield Beach, FL 33064</td>
+            <td class="mono"><span class="mono">T00321</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 19–20</td>
+            <td>Fort Lauderdale (Davie)</td>
+            <td class="addr">3670 Davie Blvd, Fort Lauderdale, FL 33312</td>
+            <td class="mono"><span class="mono">T01026</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 19–20</td>
+            <td>Lauderhill</td>
+            <td class="addr">5560 W Oakland Park Blvd, Lauderhill, FL 33313</td>
+            <td class="mono"><span class="mono">T00629</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 23–24</td>
+            <td>Sunny Isles Beach</td>
+            <td class="addr">17014 Collins Ave, Sunny Isles Beach, FL 33160</td>
+            <td class="mono"><span class="mono">T00652</span></td>
+          </tr>
+          <tr>
+            <td class="mono daycell">Days 23–24</td>
+            <td>Miami (Little Havana)</td>
+            <td class="addr">789 NW 37th Ave, Miami, FL 33125</td>
+            <td class="mono"><span class="mono">T01945</span></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+  </section>
+
+  <footer>
+    Prepared by Ignite Productions &middot; Proposed schedule, subject to confirmation.
+    Distances &amp; times are planning estimates.
+  </footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  var MARKERS = [{"lat": 26.9923732, "lng": -82.1144424, "name": "Port Charlotte", "group": "Pinnacle", "addr": "2605 Tamiami Trl, Port Charlotte, FL 33952", "seq": 1, "days": [1, 2], "code": ""}, {"lat": 26.6819591, "lng": -81.8845326, "name": "North Fort Myers", "group": "Pinnacle", "addr": "525 Pine Island Rd, North Fort Myers, FL 33903", "seq": 2, "days": [1, 2], "code": ""}, {"lat": 26.6081539, "lng": -81.6512681, "name": "Lehigh Acres", "group": "Pinnacle", "addr": "1310 Homestead Rd N, Lehigh Acres, FL 33936", "seq": 3, "days": [3, 4], "code": ""}, {"lat": 26.4496388, "lng": -81.8187111, "name": "Estero", "group": "Pinnacle", "addr": "19970 S Tamiami Trl, Estero, FL 33928", "seq": 4, "days": [3, 4], "code": ""}, {"lat": 28.5330464, "lng": -81.4757031, "name": "Orlando (Hiawassee)", "group": "AntGen", "addr": "2852 N Hiawassee Rd, Orlando, FL 32818", "seq": 5, "days": [5, 6], "code": "T00477"}, {"lat": 28.5534194, "lng": -81.3222076, "name": "Orlando (E. Colonial)", "group": "AntGen", "addr": "11241 E Colonial Dr, Orlando, FL 32817", "seq": 6, "days": [5, 6], "code": "T00250"}, {"lat": 28.513649, "lng": -81.3109305, "name": "Orlando (Semoran)", "group": "AntGen", "addr": "1418 N Semoran Blvd, Orlando, FL 32807", "seq": 7, "days": [7, 8], "code": "T00255"}, {"lat": 28.4854, "lng": -81.303, "name": "Orlando (Woolco)", "group": "AntGen", "addr": "1720 Woolco Way, Orlando, FL 32822", "seq": 8, "days": [7, 8], "code": "T02519"}, {"lat": 27.2716307, "lng": -80.3207678, "name": "Port St. Lucie", "group": "AntGen", "addr": "1024 SE Port St Lucie Blvd, Port St. Lucie, FL 34952", "seq": 9, "days": [9, 10], "code": "T00982"}, {"lat": 26.7080261, "lng": -80.1546459, "name": "WPB Okeechobee", "group": "Pinnacle", "addr": "6901 Okeechobee Blvd, West Palm Beach, FL 33411", "seq": 10, "days": [9, 10], "code": ""}, {"lat": 26.61798, "lng": -80.1003538, "name": "Lake Worth", "group": "Pinnacle", "addr": "3705 Lake Worth Rd, Lake Worth, FL 33461", "seq": 11, "days": [11, 12], "code": ""}, {"lat": 26.7833035, "lng": -80.0541994, "name": "Riviera Beach", "group": "Pinnacle", "addr": "31 E Blue Heron Blvd, Riviera Beach, FL 33404", "seq": 12, "days": [11, 12], "code": ""}, {"lat": 26.2723424, "lng": -80.2346907, "name": "Coral Springs", "group": "AntGen", "addr": "8019 W Sample Rd, Coral Springs, FL 33065", "seq": 13, "days": [13, 14], "code": "T00331"}, {"lat": 26.2690049, "lng": -80.2018098, "name": "Margate", "group": "Pinnacle", "addr": "2452 N State Rd 7, Margate, FL 33063", "seq": 14, "days": [13, 14], "code": ""}, {"lat": 26.2306271, "lng": -80.1569043, "name": "Pompano Beach", "group": "Pinnacle", "addr": "15 S Pompano Pkwy, Pompano Beach, FL 33069", "seq": 15, "days": [15, 16], "code": ""}, {"lat": 26.2906848, "lng": -80.1094917, "name": "Deerfield Beach (Dixie)", "group": "AntGen", "addr": "4849 N Dixie Hwy, Deerfield Beach, FL 33064", "seq": 16, "days": [15, 16], "code": "T00321"}, {"lat": 26.3178068, "lng": -80.1267803, "name": "Deerfield Beach", "group": "Pinnacle", "addr": "1668 W Hillsboro Blvd, Deerfield Beach, FL 33442", "seq": 17, "days": [17, 18], "code": ""}, {"lat": 26.1522074, "lng": -80.1545866, "name": "Fort Lauderdale", "group": "Pinnacle", "addr": "1927 NW 9th Ave, Fort Lauderdale, FL 33311", "seq": 18, "days": [17, 18], "code": ""}, {"lat": 26.1045111, "lng": -80.1974282, "name": "Fort Lauderdale (Davie)", "group": "AntGen", "addr": "3670 Davie Blvd, Fort Lauderdale, FL 33312", "seq": 19, "days": [19, 20], "code": "T01026"}, {"lat": 26.1649452, "lng": -80.2242091, "name": "Lauderhill", "group": "AntGen", "addr": "5560 W Oakland Park Blvd, Lauderhill, FL 33313", "seq": 20, "days": [19, 20], "code": "T00629"}, {"lat": 25.9431583, "lng": -80.2770141, "name": "Miami Gardens", "group": "Pinnacle", "addr": "6444 NW 186th St, Miami Gardens, FL 33015", "seq": 21, "days": [21, 22], "code": ""}, {"lat": 25.9577505, "lng": -80.2066296, "name": "Miami North", "group": "Pinnacle", "addr": "19902 NW 2nd Ave, Miami, FL 33169", "seq": 22, "days": [21, 22], "code": ""}, {"lat": 25.9334219, "lng": -80.1221771, "name": "Sunny Isles Beach", "group": "AntGen", "addr": "17014 Collins Ave, Sunny Isles Beach, FL 33160", "seq": 23, "days": [23, 24], "code": "T00652"}, {"lat": 25.7798601, "lng": -80.2554456, "name": "Miami (Little Havana)", "group": "AntGen", "addr": "789 NW 37th Ave, Miami, FL 33125", "seq": 24, "days": [23, 24], "code": "T01945"}, {"lat": 25.6976759, "lng": -80.3821552, "name": "Miami Kendall", "group": "Pinnacle", "addr": "7556 SW 117th Ave, Miami, FL 33183", "seq": 25, "days": [25, 26], "code": ""}];
+  var PATH = [[26.9923732, -82.1144424], [26.6819591, -81.8845326], [26.6081539, -81.6512681], [26.4496388, -81.8187111], [28.5330464, -81.4757031], [28.5534194, -81.3222076], [28.513649, -81.3109305], [28.4854, -81.303], [27.2716307, -80.3207678], [26.7080261, -80.1546459], [26.61798, -80.1003538], [26.7833035, -80.0541994], [26.2723424, -80.2346907], [26.2690049, -80.2018098], [26.2306271, -80.1569043], [26.2906848, -80.1094917], [26.3178068, -80.1267803], [26.1522074, -80.1545866], [26.1045111, -80.1974282], [26.1649452, -80.2242091], [25.9431583, -80.2770141], [25.9577505, -80.2066296], [25.9334219, -80.1221771], [25.7798601, -80.2554456], [25.6976759, -80.3821552]];
+  var PIN = "#1e3a5f", ANT = "#c2680c";
+  // Hand-tuned statewide view frames all 25 stops (lat 25.7–28.6, lng
+  // -82.1 to -80.0) at any width — the deterministic base. fitBounds below
+  // refines it on wide viewports.
+  var map = L.map('map', { scrollWheelZoom:false }).setView([27.0, -81.15], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  L.polyline(PATH, { color:'#9aa0aa', weight:2, opacity:.7, dashArray:'5,6' }).addTo(map);
+  var pts = [];
+  MARKERS.forEach(function(m) {
+    var c = m.group === 'Pinnacle' ? PIN : ANT;
+    var icon = L.divIcon({
+      className:'', iconSize:[26,26], iconAnchor:[13,13],
+      html:'<div style="width:26px;height:26px;border-radius:50%;background:'+c+
+           ';color:#fff;font:700 11px/26px -apple-system,sans-serif;text-align:center;'+
+           'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)">'+m.seq+'</div>'
+    });
+    var days = m.days.join('&ndash;');
+    var code = m.code ? '<br><span style="color:#888">'+m.code+'</span>' : '';
+    L.marker([m.lat,m.lng],{icon:icon}).addTo(map)
+      .bindPopup('<b>'+m.name+'</b><br>'+m.addr+'<br><b>Days '+days+'</b> &middot; '+m.group+code);
+    pts.push([m.lat,m.lng]);
+  });
+  // Frame all of Florida. invalidateSize + maxZoom guard against Leaflet
+  // computing a max-zoom fit when the container size isn't settled yet.
+  var bounds = L.latLngBounds(pts);
+  function frame() {
+    map.invalidateSize();
+    // Refine to a tight fit ONLY on a genuinely wide container. On narrow /
+    // not-yet-laid-out containers Leaflet would max the zoom, so we leave the
+    // deterministic statewide setView() in place there.
+    if (map.getSize().x > 500) map.fitBounds(bounds, { padding:[30,30], maxZoom:9 });
+  }
+  window.addEventListener('load', function() { setTimeout(frame, 400); });
+  if (window.ResizeObserver) new ResizeObserver(function() { setTimeout(frame, 120); }).observe(document.getElementById('map'));
+</script>
+</body>
+</html>
