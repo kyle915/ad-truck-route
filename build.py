@@ -237,40 +237,55 @@ def main():
         start = min(range(len(grp)), key=lambda i: (grp[i]["lat"] * -1 + grp[i]["lng"]))
         ordered.extend(nearest_neighbor(grp, start))
 
-    # 3. Pair consecutively; each pair runs 2 consecutive days.
-    pairs = [ordered[i:i + 2] for i in range(0, len(ordered), 2)]
-    days = []           # calendar day rows (each store visited)
-    day_no = 0
-    for pi, pair in enumerate(pairs):
-        for _rep in range(2):     # two consecutive days per pair
-            day_no += 1
-            days.append({"day": day_no, "pair_index": pi, "stores": pair})
-
-    # assign each store its two day numbers + visit order (for the map label)
+    # 3. Visit order + driving legs (OSRM) BEFORE pairing, so pairing can
+    #    respect the real drive time between stores. ordered[i].leg_* = drive
+    #    from this store to the next in the sequence.
     for i, s in enumerate(ordered):
         s["seq"] = i + 1
-        s["days"] = [d["day"] for d in days if s in d["stores"]]
-
-    # Driving legs (OSRM) between consecutive stops in tour order + a
-    # road-following geometry for the map. ordered[i].leg_* = drive from
-    # this store to the next in the sequence.
     legs, route_geom, total_mi, total_min, osrm_ok = osrm_route(ordered)
     for i, s in enumerate(ordered):
-        if i < len(legs):
-            s["leg_mi"], s["leg_min"] = legs[i]
+        s["leg_mi"], s["leg_min"] = legs[i] if i < len(legs) else (None, None)
+
+    # 4. Pair two adjacent stores into one day ONLY when the drive between
+    #    them is short enough to work both in a day (<= MAX_PAIR_MIN). Two
+    #    stores farther apart can't be done together — the second store
+    #    falls out as a flagged ONE-OFF (standalone). Each group runs two
+    #    consecutive days (each store still gets its two 4-hour days).
+    MAX_PAIR_MIN = 45
+    groups = []
+    i = 0
+    while i < len(ordered):
+        if i + 1 < len(ordered) and legs[i][1] is not None and legs[i][1] <= MAX_PAIR_MIN:
+            groups.append([ordered[i], ordered[i + 1]])
+            i += 2
         else:
-            s["leg_mi"] = s["leg_min"] = None
+            groups.append([ordered[i]])
+            i += 1
+
+    days = []           # calendar day rows
+    day_no = 0
+    for gi, g in enumerate(groups):
+        for _rep in range(2):     # two consecutive days per group
+            day_no += 1
+            days.append({"day": day_no, "group_index": gi, "stores": g})
+    for s in ordered:
+        s["days"] = [d["day"] for d in days if s in d["stores"]]
 
     total_days = len(days)
+    n_paired = sum(1 for g in groups if len(g) == 2)
+    n_oneoff = sum(1 for g in groups if len(g) == 1)
+    print(f"  groups: {len(groups)} ({n_paired} paired, {n_oneoff} one-off) "
+          f"-> {total_days} days (pair threshold {MAX_PAIR_MIN} min)")
     n_pinnacle = sum(1 for s in STORES if s["group"] == "Pinnacle")
     n_antgen = sum(1 for s in STORES if s["group"] == "AntGen")
 
     ctx = {
-        "stores": STORES, "ordered": ordered, "days": days, "pairs": pairs,
+        "stores": STORES, "ordered": ordered, "days": days, "groups": groups,
         "total_stores": len(STORES), "total_days": total_days,
         "n_pinnacle": n_pinnacle, "n_antgen": n_antgen,
         "route_geom": route_geom, "total_mi": total_mi,
         "total_min": total_min, "osrm_ok": osrm_ok,
+        "n_oneoff": n_oneoff, "n_paired": n_paired, "max_pair_min": MAX_PAIR_MIN,
     }
     html = render(ctx)
     with open("index.html", "w") as f:
@@ -311,13 +326,14 @@ def render(ctx):
         return f"{mi:.1f} mi &middot; ~{int(round(mn))} min"
 
     day_cards = []
-    # group the calendar into pairs (Day A / Day B share the same stores)
-    for pi, pair in enumerate(ctx["pairs"]):
-        d_start = pi * 2 + 1
+    max_pair = ctx["max_pair_min"]
+    for gi, group in enumerate(ctx["groups"]):
+        d_start = gi * 2 + 1
         d_end = d_start + 1
-        region = pair[0]["region"]
+        region = group[0]["region"]
+        oneoff = len(group) == 1
         rows = ""
-        for j, s in enumerate(pair):
+        for j, s in enumerate(group):
             color = PINNACLE if s["group"] == "Pinnacle" else ANTGEN
             code = f' &middot; <span class="mono">{esc(s["code"])}</span>' if s.get("code") else ""
             rows += f"""
@@ -327,21 +343,38 @@ def render(ctx):
             <td class="stname">{esc(s['name'])}<span class="code">{code}</span></td>
             <td class="addr">{esc(s['addr'])}</td>
           </tr>"""
-        # drive legs: reposition INTO this pair (from the previous stop) +
-        # the hop BETWEEN this pair's two stores (driven each of the 2 days).
+        # reposition INTO this group + (paired) the hop between the two stores
         legs_html = ""
-        prev = by_seq.get(pair[0]["seq"] - 1)
+        prev = by_seq.get(group[0]["seq"] - 1)
         if prev is not None and prev.get("leg_mi") is not None:
             legs_html += (
                 f'<span class="leg"><span class="leg-ico">→</span>'
                 f'Drive in from previous stop: <b>{fmt_leg(prev["leg_mi"], prev["leg_min"])}</b></span>'
             )
-        if len(pair) == 2 and pair[0].get("leg_mi") is not None:
+        if not oneoff and group[0].get("leg_mi") is not None:
             legs_html += (
                 f'<span class="leg"><span class="leg-ico">↔</span>'
-                f'Between the two stops: <b>{fmt_leg(pair[0]["leg_mi"], pair[0]["leg_min"])}</b></span>'
+                f'Between the two stops: <b>{fmt_leg(group[0]["leg_mi"], group[0]["leg_min"])}</b></span>'
             )
         meta = f'<div class="day-meta">{legs_html}</div>' if legs_html else ""
+
+        # one-off explanation: why this store couldn't be paired
+        oneoff_banner = ""
+        if oneoff:
+            nxt_min = group[0].get("leg_min")
+            prev_min = prev.get("leg_min") if prev else None
+            cand = [x for x in (nxt_min, prev_min) if x is not None]
+            nearest = min(cand) if cand else None
+            if nearest is not None and nearest > max_pair:
+                why = (f"Nearest store is ~{int(round(nearest))} min away — beyond the "
+                       f"{max_pair}-min pairing window, so it runs as a standalone day.")
+            else:
+                why = ("No adjacent stop left to pair with within the "
+                       f"{max_pair}-min window — runs as a standalone day.")
+            oneoff_banner = f'<div class="oneoff-note"><b>One-off &middot; needs its own day.</b> {why}</div>'
+
+        tag = ('<span class="day-tag tag-oneoff">One-off</span>' if oneoff
+               else '<span class="day-tag">2 consecutive days &middot; 2 stores</span>')
         day_cards.append(f"""
       <div class="day">
         <div class="day-head">
@@ -349,8 +382,9 @@ def render(ctx):
             <span class="day-num">Days {d_start}–{d_end}</span>
             <span class="day-region">{esc(region)}</span>
           </div>
-          <span class="day-tag">2 consecutive days · {len(pair)} store{'s' if len(pair)>1 else ''}</span>
+          {tag}
         </div>
+        {oneoff_banner}
         {meta}
         <table class="day-tbl">
           <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
@@ -385,6 +419,14 @@ def render(ctx):
 
     stat = lambda big, lbl, cls="": f'<div class="stat"><div class="big {cls}">{big}</div><div class="lbl">{lbl}</div></div>'
 
+    n_oneoff = ctx["n_oneoff"]
+    oneoff_note = (
+        f"<b>{n_oneoff} store{'s' if n_oneoff != 1 else ''}</b> sit farther than "
+        f"{ctx['max_pair_min']} min from any neighbor and are flagged below as one-offs "
+        f"(each runs its own standalone day)."
+        if n_oneoff else "Every store pairs cleanly within that window."
+    )
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -407,7 +449,7 @@ def render(ctx):
   .eyebrow {{ font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); font-weight:600; }}
   h1 {{ font-size:40px; letter-spacing:-.02em; margin:8px 0 6px; font-weight:800; }}
   .sub {{ color:var(--muted); font-size:16px; margin:0; }}
-  .stats {{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:28px 0 8px; }}
+  .stats {{ display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin:28px 0 8px; }}
   .stat {{ background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 16px; text-align:center; }}
   .stat .big {{ font-size:34px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }}
   .stat .big.accent {{ color:var(--accent); }}
@@ -433,6 +475,12 @@ def render(ctx):
   .leg-ico {{ display:inline-flex; width:18px; height:18px; align-items:center;
     justify-content:center; border-radius:5px; background:var(--panel); color:var(--accent);
     font-weight:700; font-size:12px; }}
+  .tag-oneoff {{ color:#b45309; background:#fff7ed; border:1px solid #fdba74; border-radius:999px;
+    padding:2px 10px; font-weight:700; text-transform:none; letter-spacing:0; }}
+  .oneoff-note {{ padding:10px 16px; background:#fff7ed; border-bottom:1px solid var(--line);
+    font-size:12.5px; color:#9a3412; }}
+  .oneoff-note b {{ color:#b45309; }}
+  .stat .big.warn {{ color:#b45309; }}
   table {{ width:100%; border-collapse:collapse; }}
   .day-tbl th, .ref-tbl th {{ text-align:left; font-size:11px; letter-spacing:.06em; text-transform:uppercase;
     color:var(--muted); font-weight:600; padding:9px 16px; border-bottom:1px solid var(--line); }}
@@ -471,6 +519,7 @@ def render(ctx):
       {stat(ctx['total_days'], 'route days')}
       {stat('2', 'days / store', 'accent')}
       {stat('4 hr', 'per store / day')}
+      {stat(ctx['n_oneoff'], 'one-off days', 'warn' if ctx['n_oneoff'] else '')}
     </div>
   </header>
 
@@ -489,8 +538,9 @@ def render(ctx):
 
   <section>
     <h2>Day-by-Day Schedule</h2>
-    <p class="lede">Two stores per field day; each geographic pair runs two consecutive days, with
-      the truck working the vicinity of each store ~4 hours per day (9a–1p / 2p–6p). Drive legs are
+    <p class="lede">Two stores per field day &mdash; but only when they're within
+      <b>{ctx['max_pair_min']} min</b> of each other, so both can be worked ~4 hours (9a–1p / 2p–6p)
+      across two consecutive days. {oneoff_note} Drive legs are
       {'live driving distances via OpenStreetMap routing' if ctx['osrm_ok'] else 'straight-line estimates'}
       &mdash; end-to-end the route covers <b>~{ctx['total_mi']:,.0f} mi</b>
       (~{ctx['total_min'] / 60:.1f} hrs driving) for one full pass. Confirm in Google Maps before
