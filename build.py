@@ -4,12 +4,15 @@ Build the Ad Truck Route deliverable (index.html) for the Pinnacle +
 screenshot ("AntGen" / Link Up Wireless) Florida stores.
 
 Plan model (per Kyle's brief):
-  - Every store gets TWO days of ad-truck presence.
-  - ~4 hours per store per day, working the vicinity of the store
-    (mobile billboard circling the trade area), not parked.
-  - Two stores per field day (a 9a-1p / 2p-6p split), so each
-    geographic pair runs for two consecutive days and both stores in
-    the pair get their two 4-hour days.
+  - Field days run on WEEKENDS ONLY — Friday + Saturday.
+  - Two stores per field day, back-to-back, each a 3-hour vicinity
+    session (mobile billboard circling the trade area, not parked):
+    First session 12:00-3:00 PM, Second session 3:00-6:00 PM.
+  - Stores are grouped two-per-day by geography (the two must be close
+    enough to swing the truck from one trade area to the next at 3pm).
+  - Days sequence Fri, Sat, Fri, Sat... across as many weekends as the
+    store count needs (4 stores per weekend). Run as many or as few
+    weekends as desired.
 
 Geocodes the 25 addresses via OpenStreetMap Nominatim at build time and
 bakes the coordinates into a static index.html (Leaflet + OSM tiles) so
@@ -45,7 +48,7 @@ REGION_ORDER = [
 ]
 
 STORES = [
-    # ── Pinnacle (14) ──
+    # ── Pinnacle (12) ──
     {"group": "Pinnacle", "region": "SW Florida", "name": "Port Charlotte",
      "addr": "2605 Tamiami Trl, Port Charlotte, FL 33952"},
     {"group": "Pinnacle", "region": "SW Florida", "name": "North Fort Myers",
@@ -54,8 +57,6 @@ STORES = [
      "addr": "1310 Homestead Rd N, Lehigh Acres, FL 33936"},
     {"group": "Pinnacle", "region": "SW Florida", "name": "Estero",
      "addr": "19970 S Tamiami Trl, Estero, FL 33928"},
-    {"group": "Pinnacle", "region": "Palm Beach", "name": "Riviera Beach",
-     "addr": "31 E Blue Heron Blvd, Riviera Beach, FL 33404"},
     {"group": "Pinnacle", "region": "Palm Beach", "name": "Lake Worth",
      "addr": "3705 Lake Worth Rd, Lake Worth, FL 33461"},
     {"group": "Pinnacle", "region": "Palm Beach", "name": "WPB Okeechobee",
@@ -72,8 +73,6 @@ STORES = [
      "addr": "6444 NW 186th St, Miami Gardens, FL 33015"},
     {"group": "Pinnacle", "region": "Miami-Dade", "name": "Miami North",
      "addr": "19902 NW 2nd Ave, Miami, FL 33169"},
-    {"group": "Pinnacle", "region": "Miami-Dade", "name": "Miami Kendall",
-     "addr": "7556 SW 117th Ave, Miami, FL 33183"},
     # ── AntGen / screenshot list (11) ──
     {"group": "AntGen", "region": "Broward", "name": "Coral Springs",
      "code": "T00331", "addr": "8019 W Sample Rd, Coral Springs, FL 33065"},
@@ -262,26 +261,32 @@ def main():
             groups.append([ordered[i]])
             i += 1
 
+    # Each group = ONE field day now (two stores share it: 12-3 & 3-6).
+    # Field days sequence Fri, Sat, Fri, Sat... across weekends.
     days = []           # calendar day rows
-    day_no = 0
     for gi, g in enumerate(groups):
-        for _rep in range(2):     # two consecutive days per group
-            day_no += 1
-            days.append({"day": day_no, "group_index": gi, "stores": g})
+        day_no = gi + 1
+        days.append({
+            "day": day_no, "group_index": gi, "stores": g,
+            "weekend": weekend_of(day_no), "weekday": weekday_of(day_no),
+        })
     for s in ordered:
         s["days"] = [d["day"] for d in days if s in d["stores"]]
 
     total_days = len(days)
+    n_weekends = (total_days + 1) // 2
     n_paired = sum(1 for g in groups if len(g) == 2)
     n_oneoff = sum(1 for g in groups if len(g) == 1)
-    print(f"  groups: {len(groups)} ({n_paired} paired, {n_oneoff} one-off) "
-          f"-> {total_days} days (pair threshold {MAX_PAIR_MIN} min)")
+    print(f"  groups: {len(groups)} ({n_paired} paired, {n_oneoff} solo) "
+          f"-> {total_days} field days / {n_weekends} weekends "
+          f"(pair threshold {MAX_PAIR_MIN} min)")
     n_pinnacle = sum(1 for s in STORES if s["group"] == "Pinnacle")
     n_antgen = sum(1 for s in STORES if s["group"] == "AntGen")
 
     ctx = {
         "stores": STORES, "ordered": ordered, "days": days, "groups": groups,
         "total_stores": len(STORES), "total_days": total_days,
+        "n_weekends": n_weekends,
         "n_pinnacle": n_pinnacle, "n_antgen": n_antgen,
         "route_geom": route_geom, "total_mi": total_mi,
         "total_min": total_min, "osrm_ok": osrm_ok,
@@ -290,8 +295,9 @@ def main():
     html = render(ctx)
     with open("index.html", "w") as f:
         f.write(html)
-    print(f"\nWROTE index.html — {len(STORES)} stores, {total_days} route days "
-          f"({len(pairs)} pairs), Pinnacle {n_pinnacle} / AntGen {n_antgen}")
+    print(f"\nWROTE index.html — {len(STORES)} stores, {total_days} field days "
+          f"/ {n_weekends} weekends ({n_paired} paired, {n_oneoff} solo), "
+          f"Pinnacle {n_pinnacle} / AntGen {n_antgen}")
 
 
 # ── HTML rendering ──────────────────────────────────────────────────
@@ -304,7 +310,20 @@ def esc(t):
 
 
 def hours_for(idx_in_day):
-    return "9:00a – 1:00p" if idx_in_day == 0 else "2:00p – 6:00p"
+    return "12:00 – 3:00 PM" if idx_in_day == 0 else "3:00 – 6:00 PM"
+
+
+# Friday / Saturday sequencing: field day N (1-based) → weekend + weekday.
+def weekend_of(day_no):
+    return (day_no - 1) // 2 + 1
+
+
+def weekday_of(day_no):
+    return "Friday" if day_no % 2 == 1 else "Saturday"
+
+
+def when_label(day_no):
+    return f"Weekend {weekend_of(day_no)} · {weekday_of(day_no)}"
 
 
 def render(ctx):
@@ -328,8 +347,8 @@ def render(ctx):
     day_cards = []
     max_pair = ctx["max_pair_min"]
     for gi, group in enumerate(ctx["groups"]):
-        d_start = gi * 2 + 1
-        d_end = d_start + 1
+        day_no = gi + 1
+        when = when_label(day_no)
         region = group[0]["region"]
         oneoff = len(group) == 1
         rows = ""
@@ -355,7 +374,8 @@ def render(ctx):
             )
         meta = f'<div class="day-meta">{legs_html}</div>' if legs_html else ""
 
-        # one-off explanation: why this store couldn't be paired
+        # solo explanation: why this store runs alone (only the 12-3 session
+        # filled; the 3-6 slot is open to pair a nearby store or extend hours).
         oneoff_banner = ""
         if oneoff:
             nxt_min = group[0].get("leg_min")
@@ -364,27 +384,29 @@ def render(ctx):
             nearest = min(cand) if cand else None
             if nearest is not None and nearest > max_pair:
                 why = (f"Nearest store is ~{int(round(nearest))} min away — beyond the "
-                       f"{max_pair}-min pairing window, so it runs as a standalone day.")
+                       f"{max_pair}-min pairing window, so it runs alone.")
             else:
-                why = ("No adjacent stop left to pair with within the "
-                       f"{max_pair}-min window — runs as a standalone day.")
-            oneoff_banner = f'<div class="oneoff-note"><b>One-off &middot; needs its own day.</b> {why}</div>'
+                why = ("No adjacent stop left to pair within the "
+                       f"{max_pair}-min window.")
+            oneoff_banner = (f'<div class="oneoff-note"><b>Solo store.</b> {why} '
+                             f'Runs the 12–3 session; the 3–6 slot is open (add a nearby '
+                             f'store or extend to a full day).</div>')
 
-        tag = ('<span class="day-tag tag-oneoff">One-off</span>' if oneoff
-               else '<span class="day-tag">2 consecutive days &middot; 2 stores</span>')
+        tag = ('<span class="day-tag tag-oneoff">Solo store</span>' if oneoff
+               else '<span class="day-tag">2 stores &middot; back-to-back</span>')
         day_cards.append(f"""
       <div class="day">
         <div class="day-head">
           <div class="day-when">
-            <span class="day-num">Days {d_start}–{d_end}</span>
-            <span class="day-region">{esc(region)}</span>
+            <span class="day-num">Field Day {day_no}</span>
+            <span class="day-region">{esc(when)} &middot; {esc(region)}</span>
           </div>
           {tag}
         </div>
         {oneoff_banner}
         {meta}
         <table class="day-tbl">
-          <thead><tr><th>Hours (each day)</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
+          <thead><tr><th>Session</th><th>Group</th><th>Store</th><th>Vicinity</th></tr></thead>
           <tbody>{rows}
           </tbody>
         </table>
@@ -395,10 +417,12 @@ def render(ctx):
         rows = ""
         for s in sorted([x for x in ordered if x["group"] == group], key=lambda x: x["seq"]):
             code = f'<span class="mono">{esc(s["code"])}</span>' if s.get("code") else "—"
-            dd = "–".join(str(d) for d in s["days"])
+            d0 = s["days"][0] if s.get("days") else None
+            sched = (f"Day {d0} &middot; W{weekend_of(d0)} {weekday_of(d0)[:3]}"
+                     if d0 else "—")
             rows += f"""
           <tr>
-            <td class="mono daycell">Days {dd}</td>
+            <td class="mono daycell">{sched}</td>
             <td>{esc(s['name'])}</td>
             <td class="addr">{esc(s['addr'])}</td>
             <td class="mono">{code}</td>
@@ -419,8 +443,8 @@ def render(ctx):
     n_oneoff = ctx["n_oneoff"]
     oneoff_note = (
         f"<b>{n_oneoff} store{'s' if n_oneoff != 1 else ''}</b> sit farther than "
-        f"{ctx['max_pair_min']} min from any neighbor and are flagged below as one-offs "
-        f"(each runs its own standalone day)."
+        f"{ctx['max_pair_min']} min from any neighbor and are flagged below as solo stores "
+        f"(one 12–3 session; the 3–6 slot stays open)."
         if n_oneoff else "Every store pairs cleanly within that window."
     )
 
@@ -510,20 +534,20 @@ def render(ctx):
   <header class="hero">
     <div class="eyebrow">Ignite Productions &middot; Mobile Marketing Tour</div>
     <h1>Ad Truck Route</h1>
-    <p class="sub">Pinnacle + AntGen Stores &mdash; Florida &middot; two days at every location</p>
+    <p class="sub">Pinnacle + AntGen Stores &mdash; Florida &middot; Friday + Saturday weekends</p>
     <div class="stats">
       {stat(ctx['total_stores'], 'total stores')}
-      {stat(ctx['total_days'], 'route days')}
-      {stat('2', 'days / store', 'accent')}
-      {stat('4 hr', 'per store / day')}
-      {stat(ctx['n_oneoff'], 'one-off days', 'warn' if ctx['n_oneoff'] else '')}
+      {stat(ctx['total_days'], 'field days')}
+      {stat(ctx['n_weekends'], 'weekends', 'accent')}
+      {stat('3 hr', 'per store')}
+      {stat(ctx['n_oneoff'], 'solo days', 'warn' if ctx['n_oneoff'] else '')}
     </div>
   </header>
 
   <section>
     <h2>Florida Overview</h2>
-    <p class="lede">Every store on the tour, color-coded by group and numbered in visit order; each
-      stop is worked for two full days. Tap a pin for its address and scheduled days.</p>
+    <p class="lede">Every store on the tour, color-coded by group and numbered in visit order.
+      Stops are grouped two-per-day by geography. Tap a pin for its address and field day.</p>
     <div id="map"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--pinnacle)"></span>Pinnacle &middot; {ctx['n_pinnacle']} stores</span>
@@ -534,15 +558,17 @@ def render(ctx):
 
   <section>
     <h2>Day-by-Day Schedule</h2>
-    <p class="lede">Two stores per field day &mdash; but only when they're within
-      <b>{ctx['max_pair_min']} min</b> of each other, so both can be worked ~4 hours (9a–1p / 2p–6p)
-      across two consecutive days. {oneoff_note} Each truck starts on-site at its first store, so the
-      only drive shown is the {'live' if ctx['osrm_ok'] else 'straight-line'} hop between the day's
-      two stores. Confirm in Google Maps before locking the calendar.</p>
+    <p class="lede">Each field day runs two stores back-to-back &mdash; <b>12:00–3:00 PM</b> at the
+      first, <b>3:00–6:00 PM</b> at the second &mdash; paired only when they're within
+      <b>{ctx['max_pair_min']} min</b> of each other, so the truck can swing between trade areas at
+      3pm. {oneoff_note} Days run Friday + Saturday across {ctx['n_weekends']} weekend(s). The only
+      drive shown is the {'live' if ctx['osrm_ok'] else 'straight-line'} hop between the day's two
+      stores; confirm in Google Maps before locking the calendar.</p>
     {''.join(day_cards)}
-    <p class="note">Model: 2 stores per field day &times; two consecutive days = each store receives
-      two 4-hour vicinity sessions. {ctx['total_stores']} stores &rarr; {ctx['total_days']} truck days.
-      Add ~30 min per stop for setup/teardown; the last group runs solo where the count is odd.</p>
+    <p class="note">Model: 2 stores per field day (12–3 &amp; 3–6), Friday + Saturday only &mdash;
+      4 stores per weekend. {ctx['total_stores']} stores &rarr; {ctx['total_days']} field days across
+      {ctx['n_weekends']} weekends. Run as many or as few weekends as you like. Add ~30 min per stop
+      for setup/teardown; where the store count is odd the final store runs solo (one session).</p>
   </section>
 
   <section>
@@ -580,10 +606,11 @@ def render(ctx):
            ';color:#fff;font:700 11px/26px -apple-system,sans-serif;text-align:center;'+
            'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)">'+m.seq+'</div>'
     }});
-    var days = m.days.join('&ndash;');
+    var d = m.days[0];
+    var when = d ? ('Field Day '+d+' &middot; Wknd '+(Math.floor((d-1)/2)+1)+' '+((d%2===1)?'Fri':'Sat')) : '';
     var code = m.code ? '<br><span style="color:#888">'+m.code+'</span>' : '';
     L.marker([m.lat,m.lng],{{icon:icon}}).addTo(map)
-      .bindPopup('<b>'+m.name+'</b><br>'+m.addr+'<br><b>Days '+days+'</b> &middot; '+m.group+code);
+      .bindPopup('<b>'+m.name+'</b><br>'+m.addr+'<br><b>'+when+'</b> &middot; '+m.group+code);
     pts.push([m.lat,m.lng]);
   }});
   // Frame all of Florida. invalidateSize + maxZoom guard against Leaflet
