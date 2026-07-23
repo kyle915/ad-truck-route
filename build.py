@@ -41,7 +41,6 @@ except Exception:
 REGION_ORDER = [
     "SW Florida",
     "Orlando",
-    "Treasure Coast",
     "Palm Beach",
     "Broward",
     "Miami-Dade",
@@ -73,7 +72,7 @@ STORES = [
      "addr": "6444 NW 186th St, Miami Gardens, FL 33015"},
     {"group": "Pinnacle", "region": "Miami-Dade", "name": "Miami North",
      "addr": "19902 NW 2nd Ave, Miami, FL 33169"},
-    # ── AntGen / screenshot list (11) ──
+    # ── AntGen (10 — client's confirmed door list) ──
     {"group": "AntGen", "region": "Broward", "name": "Coral Springs",
      "code": "T00331", "addr": "8019 W Sample Rd, Coral Springs, FL 33065"},
     {"group": "AntGen", "region": "Broward", "name": "Deerfield Beach (Dixie)",
@@ -82,21 +81,18 @@ STORES = [
      "code": "T01026", "addr": "3670 Davie Blvd, Fort Lauderdale, FL 33312"},
     {"group": "AntGen", "region": "Broward", "name": "Lauderhill",
      "code": "T00629", "addr": "5560 W Oakland Park Blvd, Lauderhill, FL 33313"},
-    {"group": "AntGen", "region": "Miami-Dade", "name": "Miami (Little Havana)",
-     "code": "T01945", "addr": "789 NW 37th Ave, Miami, FL 33125"},
-    {"group": "AntGen", "region": "Orlando", "name": "Orlando (Woolco)",
-     "code": "T02519", "addr": "1720 Woolco Way, Orlando, FL 32822",
-     "latlng": (28.4854, -81.3030)},  # OSM lacks Woolco Way; pin to 32822 (SE Orlando)
+    {"group": "AntGen", "region": "Orlando", "name": "Orlando (Chickasaw)",
+     "code": "T00690", "addr": "2224 South Chickasaw Trail, Orlando, FL 32825"},
     {"group": "AntGen", "region": "Orlando", "name": "Orlando (Semoran)",
      "code": "T00255", "addr": "1418 N Semoran Blvd, Orlando, FL 32807"},
     {"group": "AntGen", "region": "Orlando", "name": "Orlando (E. Colonial)",
      "code": "T00250", "addr": "11241 E Colonial Dr, Orlando, FL 32817"},
     {"group": "AntGen", "region": "Orlando", "name": "Orlando (Hiawassee)",
      "code": "T00477", "addr": "2852 N Hiawassee Rd, Orlando, FL 32818"},
-    {"group": "AntGen", "region": "Treasure Coast", "name": "Port St. Lucie",
-     "code": "T00982", "addr": "1024 SE Port St Lucie Blvd, Port St. Lucie, FL 34952"},
     {"group": "AntGen", "region": "Miami-Dade", "name": "Sunny Isles Beach",
      "code": "T00652", "addr": "17014 Collins Ave, Sunny Isles Beach, FL 33160"},
+    {"group": "AntGen", "region": "Miami-Dade", "name": "Miami (NW 2nd Ave)",
+     "code": "T02268", "addr": "21493 NW 2nd Ave, Miami, FL 33169"},
 ]
 
 # Fallback coords (city centroids) if a Nominatim lookup fails, so the
@@ -232,6 +228,8 @@ def main():
     ordered = []
     for region in REGION_ORDER:
         grp = [s for s in STORES if s["region"] == region]
+        if not grp:
+            continue  # region has no stores in the current roster — skip
         # start each region from its northwest-most store for a natural snake
         start = min(range(len(grp)), key=lambda i: (grp[i]["lat"] * -1 + grp[i]["lng"]))
         ordered.extend(nearest_neighbor(grp, start))
