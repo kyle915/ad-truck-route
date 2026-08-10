@@ -91,8 +91,8 @@ STORES = [
      "code": "T00477", "addr": "2852 N Hiawassee Rd, Orlando, FL 32818"},
     {"group": "AntGen", "region": "Miami-Dade", "name": "Sunny Isles Beach",
      "code": "T00652", "addr": "17014 Collins Ave, Sunny Isles Beach, FL 33160"},
-    {"group": "AntGen", "region": "Miami-Dade", "name": "Miami (NW 2nd Ave)",
-     "code": "T02268", "addr": "21493 NW 2nd Ave, Miami, FL 33169"},
+    {"group": "AntGen", "region": "Broward", "name": "Pembroke Pines (Pembroke Rd)",
+     "code": "T02678", "addr": "6811 Pembroke Road, Pembroke Pines, FL 33023"},
 ]
 
 # Fallback coords (city centroids) if a Nominatim lookup fails, so the
@@ -107,6 +107,7 @@ CITY_FALLBACK = {
     "Miami": (25.8, -80.25), "Coral Springs": (26.2712, -80.2706),
     "Lauderhill": (26.1403, -80.2134), "Orlando": (28.5383, -81.3792),
     "Port St. Lucie": (27.2730, -80.3582), "Sunny Isles Beach": (25.9290, -80.1226),
+    "Pembroke Pines": (26.0128, -80.3131),
 }
 
 
