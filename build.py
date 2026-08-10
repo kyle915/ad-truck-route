@@ -109,13 +109,13 @@ STORES = [
 SCHEDULE = {
     "T00690": {"date": "Friday, August 14",    "window": "11:00 AM – 2:00 PM",  "sort": 11.0},
     "T00477": {"date": "Friday, August 14",    "window": "3:00 – 6:00 PM",      "sort": 15.0},
-    "T00250": {"date": "Saturday, August 15",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
-    "T00255": {"date": "Saturday, August 15",  "window": "3:30 – 6:30 PM",      "sort": 15.5},
+    "T00250": {"date": "Saturday, August 15",  "window": "11:00 AM – 2:00 PM",  "sort": 11.0},
+    "T00255": {"date": "Saturday, August 15",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
     "T00331": {"date": "Friday, August 21",    "window": "3:00 – 6:00 PM",      "sort": 15.0},
     "T00321": {"date": "Saturday, August 22",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
-    "T01026": {"date": "Saturday, August 29",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
+    "T01026": {"date": "Saturday, August 29",  "window": "11:00 AM – 2:00 PM",  "sort": 11.0},
     "T00629": {"date": "Saturday, August 29",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
-    "T02678": {"date": "Friday, September 4",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
+    "T02678": {"date": "Friday, September 4",  "window": "11:00 AM – 2:00 PM",  "sort": 11.0},
     "T00652": {"date": "Friday, September 4",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
 }
 
@@ -144,8 +144,8 @@ DATE_ORDER = {
 
 # The free half of a dated day, when AntGen only booked one session.
 OPEN_SLOTS = {
-    "Friday, August 21":   {"window": "12:00 – 3:00 PM", "sort": 12.0},
-    "Saturday, August 22": {"window": "12:00 – 3:00 PM", "sort": 12.0},
+    "Friday, August 21":   {"window": "11:00 AM – 2:00 PM", "sort": 11.0},
+    "Saturday, August 22": {"window": "11:00 AM – 2:00 PM", "sort": 11.0},
 }
 
 # Fallback coords (city centroids) if a Nominatim lookup fails, so the
@@ -352,7 +352,7 @@ def main():
         date = PINNACLE_DATES[di] if di < len(PINNACLE_DATES) else None
         di += 1
         for j, s2 in enumerate(pair):
-            s2["window"] = "12:00 – 3:00 PM" if j == 0 else "3:00 – 6:00 PM"
+            s2["window"] = "11:00 AM – 2:00 PM" if j == 0 else "3:00 – 6:00 PM"
             s2["date"] = date
         groups.append(pair)
 
@@ -423,7 +423,7 @@ def esc(t):
 
 
 def hours_for(idx_in_day):
-    return "12:00 – 3:00 PM" if idx_in_day == 0 else "3:00 – 6:00 PM"
+    return "11:00 AM – 2:00 PM" if idx_in_day == 0 else "3:00 – 6:00 PM"
 
 
 # Friday / Saturday sequencing: field day N (1-based) → weekend + weekday.

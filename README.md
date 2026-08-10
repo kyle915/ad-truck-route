@@ -9,7 +9,7 @@ Client-facing proposal for a mobile ad-truck (rolling billboard) tour across
 - **Two days** of ad-truck presence at **every** store.
 - **~4 hours per store per day**, working the vicinity of the store
   (the truck circles the trade area; it is not parked).
-- **2 stores per field day** (9a–1p / 2p–6p), so each geographic pair runs
+- **2 stores per field day** (11a–2p / 3–6p), so each geographic pair runs
   two consecutive days and both stores get their two 4-hour sessions.
 - 25 stores → **26 truck days** (13 pairs).
 
