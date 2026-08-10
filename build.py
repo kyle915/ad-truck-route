@@ -412,6 +412,97 @@ def main():
           f"/ {n_weekends} weekends ({n_paired} paired, {n_oneoff} solo), "
           f"Pinnacle {n_pinnacle} / AntGen {n_antgen}")
 
+    write_schedule(groups)
+
+
+# ── Spreadsheet export ──────────────────────────────────────────────
+# Written from the same `groups` the page renders, so the sheet and the site
+# can never disagree. Emits both an .xlsx (formatted) and a .tsv (paste
+# straight into Google Sheets without an import step).
+SHEET_COLS = [
+    ("Date", 22), ("Truck", 7), ("Session", 20), ("Group", 10),
+    ("Store", 30), ("Store #", 10), ("Address", 46), ("Region", 14),
+]
+
+
+def _schedule_rows(groups):
+    for g in groups:
+        for s in g:
+            yield [
+                s.get("date") or "TBD",
+                f"Truck {s.get('truck', 1)}",
+                s.get("window") or "",
+                s["group"],
+                s["name"],
+                s.get("code") or "",
+                s["addr"],
+                s.get("region") or "",
+            ]
+
+
+def write_schedule(groups):
+    rows = list(_schedule_rows(groups))
+
+    with open("schedule.tsv", "w") as f:
+        f.write("\t".join(c for c, _ in SHEET_COLS) + "\n")
+        for r in rows:
+            f.write("\t".join(str(c) for c in r) + "\n")
+
+    try:
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        from openpyxl.utils import get_column_letter
+    except ImportError:
+        print("WROTE schedule.tsv  (openpyxl missing — no .xlsx)")
+        return
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Ad Truck Schedule"
+
+    head_fill = PatternFill("solid", fgColor="1E3A5F")
+    head_font = Font(bold=True, color="FFFFFF", size=11)
+    band = PatternFill("solid", fgColor="F2F5F8")
+    thin = Side(style="thin", color="D8DEE5")
+    edge = Side(style="medium", color="9AA7B4")
+
+    ws.append([c for c, _ in SHEET_COLS])
+    for i in range(1, len(SHEET_COLS) + 1):
+        c = ws.cell(row=1, column=i)
+        c.fill, c.font = head_fill, head_font
+        c.alignment = Alignment(vertical="center")
+    ws.row_dimensions[1].height = 22
+
+    # Shade alternate DAYS, not alternate rows, so each day's two stores read
+    # as one block. A day = one truck's pair, which is exactly one `groups`
+    # entry, so flip the band per group rather than per row.
+    r = 2
+    for gi, g in enumerate(groups):
+        for s in g:
+            row = next(_schedule_rows([[s]]))
+            for i, val in enumerate(row, start=1):
+                c = ws.cell(row=r, column=i, value=val)
+                c.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+                c.alignment = Alignment(vertical="center", wrap_text=(i == 7))
+                if gi % 2:
+                    c.fill = band
+            ws.cell(row=r, column=4).font = Font(
+                bold=True, color="1E3A5F" if s["group"] == "Pinnacle" else "C2680C"
+            )
+            r += 1
+        # rule under each day so the pairs are visually separated
+        for i in range(1, len(SHEET_COLS) + 1):
+            cur = ws.cell(row=r - 1, column=i)
+            cur.border = Border(left=thin, right=thin, top=thin, bottom=edge)
+
+    for i, (_, w) in enumerate(SHEET_COLS, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(SHEET_COLS))}{r - 1}"
+
+    wb.save("schedule.xlsx")
+    print(f"WROTE schedule.xlsx + schedule.tsv — {len(rows)} stops")
+
 
 # ── HTML rendering ──────────────────────────────────────────────────
 PINNACLE = "#1e3a5f"
