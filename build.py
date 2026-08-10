@@ -95,6 +95,42 @@ STORES = [
      "code": "T02678", "addr": "6811 Pembroke Road, Pembroke Pines, FL 33023"},
 ]
 
+# AntGen's dealer-confirmed dates and time windows, keyed by store code.
+#
+# These are FACTS, not suggestions: the dealer agreed them, so they pin the
+# day and the hours. Everything else on the calendar is built around them —
+# a dated day takes one nearby Pinnacle store in whatever half of the day
+# AntGen left open, and Pinnacle stores that don't fit get flagged rather
+# than quietly dropped.
+#
+# Windows are free text because AntGen doesn't use one grid: Chickasaw wants
+# 11-2 and Semoran wants 3:30-6:30, neither of which the old two-slot model
+# (12-3 / 3-6) could express at all.
+SCHEDULE = {
+    "T00690": {"date": "Friday, August 14",    "window": "11:00 AM – 2:00 PM",  "sort": 11.0},
+    "T00477": {"date": "Friday, August 14",    "window": "3:00 – 6:00 PM",      "sort": 15.0},
+    "T00250": {"date": "Saturday, August 15",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
+    "T00255": {"date": "Saturday, August 15",  "window": "3:30 – 6:30 PM",      "sort": 15.5},
+    "T00331": {"date": "Friday, August 21",    "window": "3:00 – 6:00 PM",      "sort": 15.0},
+    "T00321": {"date": "Saturday, August 22",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
+    "T01026": {"date": "Saturday, August 29",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
+    "T00629": {"date": "Saturday, August 29",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
+    "T02678": {"date": "Friday, September 4",  "window": "12:00 – 3:00 PM",     "sort": 12.0},
+    "T00652": {"date": "Friday, September 4",  "window": "3:00 – 6:00 PM",      "sort": 15.0},
+}
+
+# Date order for the calendar (dict order is insertion order, but be explicit).
+SCHEDULE_DATES = [
+    "Friday, August 14", "Saturday, August 15", "Friday, August 21",
+    "Saturday, August 22", "Saturday, August 29", "Friday, September 4",
+]
+
+# The free half of a dated day, when AntGen only booked one session.
+OPEN_SLOTS = {
+    "Friday, August 21":   {"window": "12:00 – 3:00 PM", "sort": 12.0},
+    "Saturday, August 22": {"window": "12:00 – 3:00 PM", "sort": 12.0},
+}
+
 # Fallback coords (city centroids) if a Nominatim lookup fails, so the
 # map always renders. Address-level geocode overrides these when it hits.
 CITY_FALLBACK = {
@@ -250,27 +286,75 @@ def main():
     #    falls out as a flagged ONE-OFF (standalone). Each group runs two
     #    consecutive days (each store still gets its two 4-hour days).
     MAX_PAIR_MIN = 45
+
+    # 4. Build the calendar around AntGen's confirmed dates.
+    #
+    #    Two stores per day. A dated day is anchored by its AntGen store(s);
+    #    where AntGen booked only one session, the nearest unused Pinnacle
+    #    store fills the other half. Pinnacle stores that don't fit a dated
+    #    day pair among themselves into undated "any weekend" days, so the
+    #    leftover is visible instead of silently dropped.
+    by_code = {s2.get("code"): s2 for s2 in ordered if s2.get("code")}
+    for code, info in SCHEDULE.items():
+        st = by_code.get(code)
+        if st is None:
+            print(f"  !! SCHEDULE references unknown store code {code}")
+            continue
+        st["date"], st["window"], st["slot_sort"] = info["date"], info["window"], info["sort"]
+
+    used = set()
     groups = []
+    for date in SCHEDULE_DATES:
+        day = [s2 for s2 in ordered if s2.get("date") == date]
+        for s2 in day:
+            used.add(id(s2))
+        slot = OPEN_SLOTS.get(date)
+        if slot and len(day) < 2:
+            # nearest Pinnacle by straight-line distance to the anchor store
+            anchor_st = day[0]
+            cands = [s2 for s2 in ordered
+                     if s2["group"] == "Pinnacle" and id(s2) not in used]
+            if cands:
+                pick = min(cands, key=lambda c: haversine(
+                    (anchor_st["lat"], anchor_st["lng"]), (c["lat"], c["lng"])))
+                pick["date"] = date
+                pick["window"] = slot["window"]
+                pick["slot_sort"] = slot["sort"]
+                used.add(id(pick))
+                day.append(pick)
+        day.sort(key=lambda s2: s2.get("slot_sort", 99))
+        groups.append(day)
+
+    # Remaining stores (Pinnacle with no dated slot) -> undated pairs.
+    leftover = [s2 for s2 in ordered if id(s2) not in used]
     i = 0
-    while i < len(ordered):
-        if i + 1 < len(ordered) and legs[i][1] is not None and legs[i][1] <= MAX_PAIR_MIN:
-            groups.append([ordered[i], ordered[i + 1]])
+    while i < len(leftover):
+        if i + 1 < len(leftover):
+            pair = [leftover[i], leftover[i + 1]]
             i += 2
         else:
-            groups.append([ordered[i]])
+            pair = [leftover[i]]
             i += 1
+        for j, s2 in enumerate(pair):
+            s2["window"] = "12:00 – 3:00 PM" if j == 0 else "3:00 – 6:00 PM"
+        groups.append(pair)
 
-    # Each group = ONE field day now (two stores share it: 12-3 & 3-6).
-    # Field days sequence Fri, Sat, Fri, Sat... across weekends.
-    days = []           # calendar day rows
+    n_scheduled_days = len(SCHEDULE_DATES)
+    n_gap_stores = len(leftover)
+    print(f"  dated days: {n_scheduled_days} (AntGen-anchored)  "
+          f"unscheduled stores -> {n_gap_stores} in {len(groups) - n_scheduled_days} "
+          f"'any weekend' day(s)")
+
+    days = []
     for gi, g in enumerate(groups):
         day_no = gi + 1
         days.append({
             "day": day_no, "group_index": gi, "stores": g,
             "weekend": weekend_of(day_no), "weekday": weekday_of(day_no),
+            "date": g[0].get("date"),
         })
-    for s in ordered:
-        s["days"] = [d["day"] for d in days if s in d["stores"]]
+    for s2 in ordered:
+        s2["days"] = [d["day"] for d in days if s2 in d["stores"]]
 
     total_days = len(days)
     n_weekends = (total_days + 1) // 2
@@ -347,7 +431,7 @@ def render(ctx):
     max_pair = ctx["max_pair_min"]
     for gi, group in enumerate(ctx["groups"]):
         day_no = gi + 1
-        when = when_label(day_no)
+        when = group[0].get("date") or (when_label(day_no) + " &middot; any weekend (TBD)")
         region = group[0]["region"]
         oneoff = len(group) == 1
         rows = ""
@@ -356,7 +440,7 @@ def render(ctx):
             code = f' &middot; <span class="mono">{esc(s["code"])}</span>' if s.get("code") else ""
             rows += f"""
           <tr>
-            <td class="hrs mono">{hours_for(j)}</td>
+            <td class="hrs mono">{s.get("window") or hours_for(j)}</td>
             <td><span class="chip" style="background:{color}1a;color:{color};border-color:{color}55">{esc(s['group'])}</span></td>
             <td class="stname">{esc(s['name'])}<span class="code">{code}</span></td>
             <td class="addr">{esc(s['addr'])}</td>
