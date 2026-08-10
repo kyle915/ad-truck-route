@@ -125,6 +125,23 @@ SCHEDULE_DATES = [
     "Saturday, August 22", "Saturday, August 29", "Friday, September 4",
 ]
 
+# Pinnacle has no dealer constraint, so its days take the earliest Fri/Sat
+# slots available — INCLUDING dates AntGen already occupies. More than one
+# truck runs per date; each truck works two stores. So a Pinnacle pair on
+# Aug 14 is a second truck alongside the Orlando AntGen truck, not a clash.
+PINNACLE_DATES = [
+    "Friday, August 14", "Saturday, August 15", "Friday, August 21",
+    "Saturday, August 22", "Friday, August 28",
+]
+
+# Real calendar dates, so days sort chronologically not by dict order.
+DATE_ORDER = {
+    "Friday, August 14": 20260814, "Saturday, August 15": 20260815,
+    "Friday, August 21": 20260821, "Saturday, August 22": 20260822,
+    "Friday, August 28": 20260828, "Saturday, August 29": 20260829,
+    "Friday, September 4": 20260904,
+}
+
 # The free half of a dated day, when AntGen only booked one session.
 OPEN_SLOTS = {
     "Friday, August 21":   {"window": "12:00 – 3:00 PM", "sort": 12.0},
@@ -325,19 +342,32 @@ def main():
         day.sort(key=lambda s2: s2.get("slot_sort", 99))
         groups.append(day)
 
-    # Remaining stores (Pinnacle with no dated slot) -> undated pairs.
+    # Remaining Pinnacle stores -> their own truck-days on the earliest
+    # Fri/Sat slots, running in PARALLEL with AntGen where dates overlap.
     leftover = [s2 for s2 in ordered if id(s2) not in used]
-    i = 0
+    i, di = 0, 0
     while i < len(leftover):
-        if i + 1 < len(leftover):
-            pair = [leftover[i], leftover[i + 1]]
-            i += 2
-        else:
-            pair = [leftover[i]]
-            i += 1
+        pair = leftover[i:i + 2]
+        i += 2
+        date = PINNACLE_DATES[di] if di < len(PINNACLE_DATES) else None
+        di += 1
         for j, s2 in enumerate(pair):
             s2["window"] = "12:00 – 3:00 PM" if j == 0 else "3:00 – 6:00 PM"
+            s2["date"] = date
         groups.append(pair)
+
+    # Chronological, then number the trucks working each date.
+    groups.sort(key=lambda g: (DATE_ORDER.get(g[0].get("date"), 99999999),
+                               0 if g[0]["group"] == "AntGen" else 1))
+    per_date = {}
+    for g in groups:
+        d = g[0].get("date")
+        per_date[d] = per_date.get(d, 0) + 1
+        for s2 in g:
+            s2["truck"] = per_date[d]
+    trucks_per_date = dict(per_date)
+    multi = {d: n for d, n in trucks_per_date.items() if n > 1}
+    print("  dates running >1 truck:", multi if multi else "none")
 
     n_scheduled_days = len(SCHEDULE_DATES)
     n_gap_stores = len(leftover)
@@ -431,7 +461,12 @@ def render(ctx):
     max_pair = ctx["max_pair_min"]
     for gi, group in enumerate(ctx["groups"]):
         day_no = gi + 1
-        when = group[0].get("date") or (when_label(day_no) + " &middot; any weekend (TBD)")
+        _d = group[0].get("date")
+        _t = group[0].get("truck", 1)
+        # literal middot, not the entity: `when` goes through esc(),
+        # which would turn &middot; into a visible "&middot;".
+        when = (f"{_d} \u00b7 Truck {_t}" if _d
+                else when_label(day_no) + " &middot; any weekend (TBD)")
         region = group[0]["region"]
         oneoff = len(group) == 1
         rows = ""
